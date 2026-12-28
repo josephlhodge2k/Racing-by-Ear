@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><Nullable>enable</Nullable><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><Compile Include="..\src\Audio\**\*.cs" /><Compile Include="..\src\Data\**\*.cs" /><Compile Include="..\src\Modes\**\*.cs" /><Compile Include="..\src\UI\**\*.cs" /><Compile Include="..\src\Game\**\*.cs" />
+  <PackageReference Include="NAudio" Version="2.2.1" /><PackageReference Include="System.Speech" Version="8.0.0" /></ItemGroup>
+</Project>

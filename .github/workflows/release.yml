@@ -1,0 +1,28 @@
+name: Release
+# Pushing a tag such as v1.0.0 builds the game, tests it and publishes it as a download.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test the driving, races and sound output
+        shell: pwsh
+        run: |
+          foreach ($part in "card", "steer", "solo", "race") { dotnet run -c Release --project tests -- $part; if ($LASTEXITCODE -ne 0) { exit 1 } }
+      - name: Build, and make the finished program prove its announcers speak
+        shell: cmd
+        run: build.bat
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/RacingByEar.exe THIRD-PARTY-NOTICES.txt --verify-tag --title "Racing by Ear $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file RELEASE-NOTES.md
