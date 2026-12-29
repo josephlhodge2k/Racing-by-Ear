@@ -8,7 +8,7 @@
     <RootNamespace>RacingByEar</RootNamespace>
     <AssemblyName>RacingByEar</AssemblyName>
     <Product>Racing by Ear</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- Never turn on InvariantGlobalization: the Windows voices need real language data and go silent without it. -->
   </PropertyGroup>

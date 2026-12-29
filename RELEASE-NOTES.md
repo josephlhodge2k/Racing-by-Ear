@@ -2,6 +2,12 @@ Racing by Ear is a live 1991 stock car racing game you play entirely by sound. I
 
 You drive in real time against 21 other cars on ten tracks, with pit stops, yellow flags, drafting, damage, qualifying and a ten race season.
 
+## What is new in 1.0.1
+
+- **JAWS:** holding the arrow keys now works, so you can hold the gas, brake and steer. Before, JAWS turned a held key into quick taps.
+- **JAWS:** it no longer reads your speed, gear and lap over and over while you drive. Press S, C or F to hear them when you want them.
+- Holding Enter or Escape a little long now counts as one press.
+
 ## How to install
 
 1. Download **RacingByEar.exe** from the Assets list below. It is one file, and nothing needs to be installed.
@@ -20,4 +26,4 @@ It needs 64 bit Windows 10 or 11.
 
 ## Good to know
 
-This is the first release, so please report anything that is confusing or hard to hear under Issues. This is an unofficial fan project, not connected with NASCAR or any driver, team, track or manufacturer.
+Please report anything that is confusing or hard to hear under Issues. This is an unofficial fan project, not connected with NASCAR or any driver, team, track or manufacturer.

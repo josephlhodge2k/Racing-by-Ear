@@ -57,6 +57,8 @@ Every sound is made by the program, including the V8 engines, which are built pu
 
 Menus are ordinary Windows lists, so NVDA and JAWS read them in your own voice. On the track the game uses its own spotter and crew chief voices, because a screen reader stops talking every time you press a key.
 
+While you drive, the driving keys go straight to the car, so you can hold them down with JAWS, NVDA or anything else running. This happens only while the game is the window in front. In menus, and with Insert, Caps Lock, Control, Alt or Windows held, keys reach your screen reader as usual.
+
 While you drive, the game switches off the Windows shortcut that offers Sticky Keys after five taps of Shift, and puts it back afterward.
 
 ## Building and testing

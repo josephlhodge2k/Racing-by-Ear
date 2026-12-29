@@ -14,8 +14,9 @@ internal sealed class MainForm : Form
     internal Sound SoundForTests => _snd;
     private readonly Settings _set; private readonly Sound _snd; private readonly Random _r = new();
     private Label _title = null!; private Control? _content; private Action? _back;
-    private Race? _race; private TrackView? _view;
+    private Race? _race; private TrackView? _view; private readonly KeyHook _keys;
 
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow(); private volatile IntPtr _hwnd;
     [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint a, uint b, ref bool c, uint d);
     private static bool ScreenReader { get { bool on = false; SystemParametersInfo(0x46, 0, ref on, 0); return on; } }
     private bool SelfVoice => _set.SelfVoice || !ScreenReader;
@@ -29,7 +30,9 @@ internal sealed class MainForm : Form
         _title = new Label { Dock = DockStyle.Top, Height = 64, Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = Color.Yellow, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0) }; Controls.Add(_title);
         _set = Store.Load<Settings>("settings") ?? new Settings(); _snd = new Sound(_set, !Mute);
         Shown += (_, _) => { Task.Run(() => { _snd.Ready.Wait(); if (_race == null) _snd.Play("start_engines", 0, .45); _snd.Rehearse(); }); Main(); if (_snd.Problem != null) Announce(_snd.Problem); };
-        Deactivate += (_, _) => { if (PauseWhenAway && _view is { Running: true }) Pause(); }; FormClosing += (_, _) => { if (_view != null) _view.Running = false; _snd.Dispose(); };
+        // only while this window is in front: the game never listens to what you type anywhere else
+        _keys = new KeyHook(() => GetForegroundWindow() == _hwnd); Activated += (_, _) => { if (PauseWhenAway) { _hwnd = Handle; _keys.Start(); } }; Deactivate += (_, _) => _keys.Stop();
+        Deactivate += (_, _) => { if (PauseWhenAway && _view is { Running: true }) Pause(); }; FormClosing += (_, _) => { if (_view != null) _view.Running = false; _keys.Dispose(); _snd.Dispose(); };
     }
 
     // ------------------------------------------------------------------ the menu system
@@ -127,7 +130,7 @@ internal sealed class MainForm : Form
     {
         EndRace(); _set.Played = true; SaveSettings(); Announce("Loading."); _snd.Ready.Wait(15000); _snd.Hush(); _snd.StopSounds(); _snd.Rehearse();
         var opt = new RaceOptions { Mode = mode, Laps = laps, Manual = _set.Manual, Gearing = _set.Gearing, Spoiler = _set.Spoiler, Level = _set.Level, Steering = _set.Steering, BrakeHelp = _set.BrakeHelp, Damage = _set.Damage, Yellows = _set.Yellows, Beeps = _set.Beeps, TurnCalls = _set.TurnCalls, Talk = _set.Talk, Grid = grid, Seed = _r.Next() };
-        var g = _race = new Race(t, car, opt, _snd); _quit = quit; _view = new TrackView(g, _snd); _view.PauseAsked += Pause; _view.KeysAsked += () => { _view!.Running = false; Menu("Keys", Guide.Keys.Select(x => I(x)).Append(I("Back to the car", Resume)), Resume); };
+        var g = _race = new Race(t, car, opt, _snd); _quit = quit; _view = new TrackView(g, _snd, _keys); _view.PauseAsked += Pause; _view.KeysAsked += () => { _view!.Running = false; Menu("Keys", Guide.Keys.Select(x => I(x)).Append(I("Back to the car", Resume)), Resume); };
         g.Ended += () => { if (!IsDisposed) BeginInvoke(() => { if (_race != g) return; EndRace(); if (mode == Mode.Race) g.RunOut(); done(g); }); }; Swap(_view, Title(g)); if (mode == Mode.Race) _view.FireUp(); _view.Running = true;
     }
     private static string Title(Race g) => g.Opt.Mode switch { Mode.Race => $"Racing at {g.T.Name}", Mode.Qualify => $"Qualifying at {g.T.Name}", _ => $"Practice at {g.T.Name}" };

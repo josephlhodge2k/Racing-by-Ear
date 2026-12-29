@@ -17,7 +17,7 @@ jobs:
       - name: Test the driving, races and sound output
         shell: pwsh
         run: |
-          foreach ($part in "card", "steer", "solo", "race") { dotnet run -c Release --project tests -- $part; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          foreach ($part in "keyrules", "quiet", "card", "steer", "solo", "race") { dotnet run -c Release --project tests -- $part; if ($LASTEXITCODE -ne 0) { exit 1 } }
       - name: Build, and make the finished program prove its announcers speak
         shell: cmd
         run: build.bat
