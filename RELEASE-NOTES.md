@@ -2,7 +2,16 @@ Racing by Ear is a live 1991 stock car racing game you play entirely by sound. I
 
 You drive in real time against 21 other cars on ten tracks, with pit stops, yellow flags, drafting, damage, qualifying and a ten race season.
 
-## What is new in 1.0.1
+## What is new in 1.1.0
+
+- **Lapping.** Some cars are now slower, mostly those that start near the back, and broken cars come back out a lap or two down. Run up front and you will catch them and lap them. They move over to give you room.
+- The spotter tells you when you reach a lapped car, when you put someone a lap down, when someone is coming to lap you, and when you get back on the lead lap.
+- **N** is a new key. It tells you who is next on the road, and whether you are racing them for position. **C** now says how many cars are on the lead lap.
+- Results show who finished laps down. Settings has a choice for how many slower cars there are.
+- Getting bumped as everyone slows for a yellow flag no longer does heavy damage.
+- On road courses, the spotter no longer calls a wreck when cars are only braking for a corner.
+
+### Earlier, in 1.0.1
 
 - **JAWS:** holding the arrow keys now works, so you can hold the gas, brake and steer. Before, JAWS turned a held key into quick taps.
 - **JAWS:** it no longer reads your speed, gear and lap over and over while you drive. Press S, C or F to hear them when you want them.

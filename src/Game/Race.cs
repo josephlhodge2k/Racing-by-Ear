@@ -11,6 +11,7 @@ public sealed partial class Race
     /// <summary>Laps a full tank lasts in this race. Short races shrink the tank so every race has a stop.</summary>
     public readonly double TankLaps; public bool Over { get; private set; } public event Action? Ended; public double GreenAt { get; private set; }
     private double L => T.Length; private readonly double _gearTop, _drag, _force; private double _flagT, _endT = -1; private int _finishers; private readonly List<Car> _line = new(); private double _lineT; private readonly Queue<double> _trouble = new();
+    private double _sickAt = -1; private int _downs; private const double SickCost = .13;
     private bool _solo => Opt.Mode != Mode.Race; public Service Plan = Service.FourTires; public bool PlanRepair; private bool _white, _said3; public double QualifyTime { get; private set; }
 
     public enum Service { FuelOnly, TwoTires, FourTires }
@@ -30,6 +31,12 @@ public sealed partial class Race
             c.Lane = c.HomeLane = i % 2 == 0 ? -.28 : 0; c.PitStall = t.PitIn + (L - t.PitIn + t.PitOut) * (.2 + .6 * i / 22.0); c.Think = _r.NextDouble() * .2; c.Fuel = me ? 1 : .93 + _r.NextDouble() * .07; Cars.Add(c); if (me) You = c;
         }
         You ??= Cars[0];
+        if (!_solo && opt.Slower != Data.Slower.None)
+        {   // the slower teams come from the back half of the grid. Short races need a bigger difference for anyone to be caught at all
+            int n0 = opt.Slower switch { Data.Slower.Few => 3, Data.Slower.Normal => 6, _ => 10 }; double most = Math.Clamp(2.4 / opt.Laps, .03, .10);
+            var tail = Cars.Where(c => !c.Player).Reverse().Take(Math.Min(n0 + 4, Cars.Count - 1)).OrderBy(c => c.D.For(t)).Take(n0).ToList(); for (int i = 0; i < tail.Count; i++) tail[i].Pace -= most * (1 - .6 * i / tail.Count);
+            if (opt.Slower == Data.Slower.Many || opt.Slower == Data.Slower.Normal && _r.NextDouble() < .6) _sickAt = (.12 + _r.NextDouble() * .4) * opt.Laps * L;
+        }
         if (_solo) { You.Dist = opt.Mode == Mode.PitPractice ? -Math.Min(1500, L * .75) : -Math.Min(L * .45, 700); You.X = 0; Flag = Flag.Green; if (opt.Mode == Mode.PitPractice) { You.WantsPit = true; You.V = Math.Min(45, T.SafeAt(You.Dist)); You.Fuel = .2; You.Wear = .9; } }
         int n = opt.Yellows switch { Data.Yellows.Off => 0, Data.Yellows.Few => _r.Next(2), Data.Yellows.Normal => 1 + _r.Next(2), _ => 2 + _r.Next(3) };
         if (!_solo) foreach (double p in Enumerable.Range(0, n).Select(_ => .15 + _r.NextDouble() * .68).OrderBy(x => x)) _trouble.Enqueue(p * opt.Laps * L);
@@ -44,6 +51,11 @@ public sealed partial class Race
     public List<Car> Standings() => Flag == Flag.Checkered ? Cars.OrderByDescending(LapsKey).ThenBy(c => c.State == CarState.Done ? 0 : 1).ThenBy(c => c.FinishOrder).ThenByDescending(c => c.Dist).ToList() : Cars.OrderByDescending(c => c.Dist).ToList();
     public int Place(Car c) => Standings().IndexOf(c) + 1;
     public Car Leader { get { Car b = Cars[0]; foreach (var c in Cars) if (c.Racing && (!b.Racing || c.Dist > b.Dist)) b = c; return b; } }
+    /// <summary>Whole laps one car has on another.</summary>
+    public int LapsUp(Car on, Car c) => (int)Math.Floor((on.Dist - c.Dist) / L);
+    /// <summary>True if they meet on the road but are racing on different laps.</summary>
+    public bool Lapping(Car fast, Car slow) => fast.Dist - slow.Dist > L * .5;
+    public int LapsDown(Car c) => c.State == CarState.Out || !c.Finished ? Math.Max(0, LapsUp(Leader, c)) : Math.Max(0, Opt.Laps - (int)Math.Floor((c.Dist + 1) / L));
     public int LapNow(Car c) => Math.Clamp((int)Math.Floor(c.Dist / L) + 1, 1, Math.Max(1, Opt.Laps));
     private double Tires(Car c) => (1 - .11 * Math.Min(c.Wear, 1.6)) * (c.TireDown ? .55 : 1);
     private static double PowerAt(double rpm) { double r = rpm / 8300; return r > 1.075 ? 0 : Math.Clamp(1 - 1.35 * (r - 1) * (r - 1), .15, 1); }
@@ -136,7 +148,7 @@ public sealed partial class Race
         double governor = Governor(c); bool held = governor < 900;
         double gas = i.Gas && !spun ? 1 : 0, brake = i.Brake && !spun ? 1 : 0;
         if (Opt.BrakeHelp && !spun) { double lim = Math.Min(PlayerSafe(c, .15), TailLimit()); if (v > lim) { gas = 0; brake = Math.Max(brake, Math.Clamp((v - lim) / 3, 0, 1)); } }
-        if (held && v > governor) { gas = Math.Min(gas, .1); if (v > governor + .5) brake = Math.Max(brake, Math.Clamp((v - governor) / 6, .1, .8)); }
+        if (held && v > governor) { gas = Math.Min(gas, .1); if (v > governor + .5) brake = Math.Max(brake, Math.Clamp((v - governor) / 5, .1, 1)); }
         c.Throttle += Math.Clamp(gas - c.Throttle, -dt * 8, dt * 5); c.Brake = brake; Gearbox(c, dt);
 
         // what the tires can hold, and what you are asking of them
@@ -213,7 +225,8 @@ public sealed partial class Race
             {   // nose to tail
                 back.Dist -= over * .5; front.Dist += over * .5; if (close <= 0) continue; double m = (back.V + front.V) / 2; back.V = Math.Max(0, m - close * .1); front.V = m + close * .1;
                 if (!you) continue; bool mine = back.Player; if (_rubT <= 0 && close > .6) { _a.Play(close > 8 ? "crash" : "bump", mine ? dx * .2 : 0, Math.Clamp(.35 + close / 14, 0, 1)); _rubT = .5; }
-                if (close > 2) Hurt(You, close * close * .07); if (close > 14 && You.SpinT <= 0 && You.State == CarState.Run) { Spin(You, mine ? "You ran into the back of a car!" : "You got hit from behind!"); } else if (mine && close > 7 && front.State == CarState.Run && Flag == Flag.Green && _r.NextDouble() < .12) Wreck(front, "contact with you");
+                // behind the pace car the game sets your speed, so a bump in the pack as everyone slows is not your fault. Hitting a wreck still is
+                var other = mine ? front : back; bool packed = Flag == Flag.Yellow && other.State != CarState.Wreck; if (close > 2) Hurt(You, close * close * (packed ? .012 : .07)); if (!packed && close > 14 && You.SpinT <= 0 && You.State == CarState.Run) { Spin(You, mine ? "You ran into the back of a car!" : "You got hit from behind!"); } else if (mine && close > 7 && front.State == CarState.Run && Flag == Flag.Green && _r.NextDouble() < .12) Wreck(front, "contact with you");
             }
         }
         _rubT -= dt;

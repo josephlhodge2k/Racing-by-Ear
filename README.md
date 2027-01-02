@@ -23,7 +23,8 @@ If it is too hard, set **Steering help** to full: the car follows the turns and 
 | P | Call or cancel a pit stop |
 | 1, 2, 3, 4 | Fuel only, two tires, four tires, add repairs |
 | C, S, F, D | Position and lap, speed and gear, fuel and tires, damage |
-| A / B | Car ahead / car behind |
+| A / B | Car one place ahead / behind |
+| N | Next car on the road, and whether it is a lap down |
 | T, L, W, Y | Lap times, top five, where am I, which flag |
 | G | Steering beeps off, when off line, or always |
 | R / Space | Repeat / quiet the voices, or skip the engine start |
@@ -43,6 +44,7 @@ If it is too hard, set **Steering help** to full: the car follows the turns and 
 
 - 22 drivers of 1991 and ten tracks: Daytona, Talladega, Charlotte, Atlanta, Michigan, Darlington, Bristol, Martinsville, and the Sears Point and Watkins Glen road courses.
 - Every race needs at least one pit stop, and longer ones need more. Short races use a smaller tank to make that so.
+- Slower cars run toward the back, so you can catch and lap them, and be lapped. They move over for you, and the spotter calls them. Settings has how many.
 - Yellow flags come from wrecks, including yours. The pace car matches your speed while you steer. Pitting under yellow costs the fewest places.
 - Races from about 5 minutes up to the full distance. Drafting, tire wear, damage, qualifying, gearing and spoiler settings.
 - A ten race season with the points system of the time, saved after every race.

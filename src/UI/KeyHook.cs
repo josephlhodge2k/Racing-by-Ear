@@ -20,7 +20,7 @@ internal sealed class KeyHook : IDisposable
     [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string? name);
 
     /// <summary>Every key the car answers to.</summary>
-    public static readonly HashSet<Keys> CarKeys = new() { Keys.Up, Keys.Down, Keys.Left, Keys.Right, Keys.ShiftKey, Keys.Enter, Keys.Space, Keys.Escape, Keys.F1, Keys.P, Keys.C, Keys.S, Keys.F, Keys.D, Keys.A, Keys.B, Keys.T, Keys.L, Keys.W, Keys.Y, Keys.G, Keys.R, Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.NumPad1, Keys.NumPad2, Keys.NumPad3, Keys.NumPad4 };
+    public static readonly HashSet<Keys> CarKeys = new() { Keys.Up, Keys.Down, Keys.Left, Keys.Right, Keys.ShiftKey, Keys.Enter, Keys.Space, Keys.Escape, Keys.F1, Keys.P, Keys.C, Keys.S, Keys.F, Keys.D, Keys.A, Keys.B, Keys.T, Keys.L, Keys.W, Keys.Y, Keys.N, Keys.G, Keys.R, Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.NumPad1, Keys.NumPad2, Keys.NumPad3, Keys.NumPad4 };
     private readonly HashSet<Keys> _wanted; private readonly Func<bool> _inFront; private readonly object _k = new(); private readonly HashSet<uint> _down = new(), _owned = new(), _sent = new(); private readonly HashSet<Keys> _held = new(); private readonly ConcurrentQueue<Keys> _hits = new();
     private readonly Proc _proc; private Thread? _thread; private uint _id; private volatile bool _driving; private readonly ManualResetEventSlim _up = new(false);
     public bool Working { get; private set; }

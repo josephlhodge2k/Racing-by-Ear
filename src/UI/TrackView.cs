@@ -54,7 +54,7 @@ internal sealed class TrackView : Control
         {
             case Keys.ShiftKey: P(GKey.ShiftUp); break; case Keys.Enter: P(GKey.ShiftDown); break; case Keys.P: P(GKey.Pit); break;
             case Keys.D1 or Keys.NumPad1: P(GKey.Fuel); break; case Keys.D2 or Keys.NumPad2: P(GKey.TwoTires); break; case Keys.D3 or Keys.NumPad3: P(GKey.FourTires); break; case Keys.D4 or Keys.NumPad4: P(GKey.Repair); break;
-            case Keys.C: P(GKey.Position); break; case Keys.S: P(GKey.Speed); break; case Keys.F: P(GKey.Tank); break; case Keys.D: P(GKey.Damage); break; case Keys.A: P(GKey.Ahead); break; case Keys.B: P(GKey.Behind); break; case Keys.T: P(GKey.Times); break; case Keys.L: P(GKey.Leaders); break; case Keys.W: P(GKey.Where); break; case Keys.Y: P(GKey.FlagInfo); break; case Keys.G: P(GKey.Beeps); break;
+            case Keys.C: P(GKey.Position); break; case Keys.S: P(GKey.Speed); break; case Keys.F: P(GKey.Tank); break; case Keys.D: P(GKey.Damage); break; case Keys.A: P(GKey.Ahead); break; case Keys.B: P(GKey.Behind); break; case Keys.T: P(GKey.Times); break; case Keys.L: P(GKey.Leaders); break; case Keys.W: P(GKey.Where); break; case Keys.Y: P(GKey.FlagInfo); break; case Keys.N: P(GKey.InFront); break; case Keys.G: P(GKey.Beeps); break;
             case Keys.R: if (_s.Last != "") _s.Say(_s.Last, Say.Info); break; case Keys.Space: if (Firing) { _s.StopSounds(); Go(); } else _s.Hush(); break; case Keys.Escape: PauseAsked?.Invoke(); break; case Keys.F1: KeysAsked?.Invoke(); break;
         }
     }

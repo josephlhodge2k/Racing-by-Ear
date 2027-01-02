@@ -4,6 +4,7 @@ namespace RacingByEar.Data;
 public enum Level { Rookie, Contender, Champion }
 public enum Assist { Full, Some, Least }
 public enum Yellows { Off, Few, Normal, Many }
+public enum Slower { None, Few, Normal, Many }
 
 public sealed class Settings
 {
@@ -21,6 +22,7 @@ public sealed class Settings
     public bool BrakeHelp { get; set; }
     public bool Damage { get; set; } = true;
     public Yellows Yellows { get; set; } = Yellows.Normal;
+    public Slower Slower { get; set; } = Slower.Normal;      // cars off the pace, to catch and lap
     public int Beeps { get; set; } = 1;           // 0 off, 1 when off line, 2 always
     public bool TurnCalls { get; set; } = true;
     public int Talk { get; set; } = 2;            // 0 essentials, 1 short, 2 full

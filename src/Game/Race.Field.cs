@@ -14,13 +14,20 @@ public sealed partial class Race
         if (c.State == CarState.Done) target = Math.Min(target, T.PaceSpeed * 1.3); else if (!racing) target = Math.Min(target, Follow(c));
         if (c.WantsPit && Flag != Flag.Checkered) { double to = T.Wrap(T.PitIn - s); if (to < 700) { target = Math.Min(target, Math.Sqrt(T.PitSpeed * T.PitSpeed + 2 * 6 * to)); c.Lane = -.28; c.LaneT = 1; } }
 
+        // a lapped car moves over for anyone coming up to lap it: high if the faster car is low, low if it is high
+        c.Yield -= dt; if (racing && !c.WantsPit && c.Yield < -.3)
+        {
+            c.Yield = -.1; Car? fast = null; double fg = 999; foreach (var o in Cars) if (o != c && o.State == CarState.Run) { double q = Gap(o, c); if (q > 4 && q < 20 + Math.Max(0, o.V - v) * 3.5 && q < fg && o.V > v - 1.5 && Lapping(o, c)) { fg = q; fast = o; } }
+            if (fast != null) { double side = fast.X > T.Width * .1 ? -.28 : .24; if (Math.Abs(c.Lane - side) > .01 && Room(c, side * T.Width, v) > 12) c.Lane = side; c.LaneT = Math.Max(c.LaneT, 2); c.Yield = 1.5; }
+        }
+
         // look ahead for slower cars, and pick a lane
         Car? block = null; double near = 999; foreach (var o in Cars) if (o != c && Solid(o)) { double g = Gap(c, o); if (g > 0 && g < near && g < 260 && Math.Abs(o.X - c.X) < 2.5) { near = g; block = o; } }
         c.Think -= dt; c.LaneT -= dt;
         if (c.Think <= 0)
         {
             c.Think = .12 + _r.NextDouble() * .06; double closing = block == null ? 0 : v - block.V; bool stopped = block != null && block.V < v * .6;
-            bool stuck = block != null && (near < 11 + Math.Max(0, closing) * (stopped ? 5 : 1.8)) && (closing > .3 || racing && near < 13 && c.Pace > block.Pace + .001);
+            bool stuck = block != null && c.Yield < 0 && (near < 11 + Math.Max(0, closing) * (stopped ? 5 : 1.8)) && (closing > .3 || racing && near < 13 && c.Pace > block.Pace + .001);
             if (stuck && (c.LaneT <= 0 || stopped))
             {
                 double best = -1e9; int pick = -1; for (int i = 0; i < 3; i++)
@@ -45,6 +52,8 @@ public sealed partial class Race
         if (!c.WantsPit && racing && Flag == Flag.Green && !_solo) { double lapsLeft = Opt.Laps - c.Dist / L; if (lapsLeft > c.Fuel * TankLaps && c.Fuel * TankLaps < 1.6 + c.D.Number % 3 * .45) c.WantsPit = true; }
     }
     private double _force0 => T.Hp * 746;
+    /// <summary>Extra seconds in the pits for a broken car, usually enough to put it a lap or two down. It then comes back as lapped traffic.</summary>
+    private double Repairs() => Math.Min(95, T.LapEstimate * (.7 + _r.NextDouble() * 1.1));
     /// <summary>Clear road in a lane, or 0 if someone is already there.</summary>
     private double Room(Car c, double x, double v)
     {
@@ -55,7 +64,7 @@ public sealed partial class Race
     private void Wrecked(Car c, double dt)
     {
         c.V = Math.Max(0, c.V - 10 * dt); c.X = Math.Clamp(c.X + c.Vx * dt * Math.Min(1, c.V / 15), -T.Width / 2 - 2, T.Width / 2 - 1.1); c.Dist += c.V * dt; c.Throttle = 0; c.Rpm = 1500; c.Timer -= dt;
-        if (c.Timer > 0) return; if (c.WhyOut != "") { c.State = CarState.Out; return; } c.State = CarState.Run; c.WantsPit = true; c.Pace -= .006; c.Lane = -.28;
+        if (c.Timer > 0) return; if (c.WhyOut != "") { c.State = CarState.Out; return; } c.State = CarState.Run; c.WantsPit = true; c.Pace -= .006; c.Lane = -.28; if (Opt.Slower != Data.Slower.None) c.Fix = Repairs();
     }
     private void Wreck(Car c, string why)
     {
@@ -96,13 +105,17 @@ public sealed partial class Race
         else if (Flag == Flag.Yellow)
         {
             var front = _line.FirstOrDefault(); if (front == null) return; bool together = true; for (int i = 1; i < _line.Count; i++) { double g = T.Wrap(_line[i - 1].Dist - _line[i].Dist); if (g > 45 && (_flagT < 50 || i < 10 || i <= _line.IndexOf(You))) together = false; }
-            bool busy = You.State is CarState.Pit or CarState.Box || _flagT < 50 && Cars.Any(c => c.State is CarState.Pit or CarState.Box or CarState.Wreck || c.State == CarState.Run && c.WantsPit && !c.Player), late = _flagT > Math.Max(110, 3 * L / T.PaceSpeed);
+            bool busy = You.State is CarState.Pit or CarState.Box || _flagT < 50 && Cars.Any(c => c.Fix <= 0 && (c.State is CarState.Pit or CarState.Box or CarState.Wreck || c.State == CarState.Run && c.WantsPit && !c.Player)), late = _flagT > Math.Max(110, 3 * L / T.PaceSpeed);
             if (front.Dist > (Opt.Laps - 1) * L) return; // the race will end under yellow
             double toLine = L - Pos(front); if (_flagT < 32 || !(together && !busy || late)) return;
             if (!_warned) { if (toLine < front.V * 11 && toLine > front.V * 7) { _warned = true; _a.Play("ready"); Spot("Going green this time by. Get ready."); } return; }
             if (toLine < 30) GoGreen("Green flag! Go, go, go!");
         }
-        else if (Flag == Flag.Green && _trouble.Count > 0 && lead.Dist > _trouble.Peek() && Time - GreenAt > 20)
+        if (_sickAt > 0 && Flag == Flag.Green && lead.Dist > _sickAt)
+        {
+            _sickAt = -1; var pool = Cars.Where(c => !c.Player && c.State == CarState.Run && !Lapping(lead, c)).OrderBy(Place).Skip(4).ToList(); if (pool.Count > 0) { var c = pool[_r.Next(pool.Count)]; c.Sick = true; c.Pace -= SickCost; c.WantsPit = true; c.Fix = Repairs(); Crew($"{c.D.Name} has engine trouble and is slowing down."); }
+        }
+        if (Flag == Flag.Green && _trouble.Count > 0 && lead.Dist > _trouble.Peek() && Time - GreenAt > 20)
         {
             _trouble.Dequeue(); if (Opt.Laps - lead.Dist / L < 1.5) return; var pool = Cars.Where(c => !c.Player && c.State == CarState.Run && c.V > 15).ToList(); if (pool.Count == 0) return;
             var ahead = pool.Where(c => Gap(You, c) is > 170 and < 600).ToList(); var pick = ahead.Count > 0 && _r.NextDouble() < .4 ? ahead[_r.Next(ahead.Count)] : pool[_r.Next(pool.Count)]; var mate = _r.NextDouble() < .45 ? pool.Where(c => c != pick && Math.Abs(Gap(pick, c)) < 30).OrderBy(c => Math.Abs(Gap(pick, c))).FirstOrDefault() : null; Wreck(pick, "a wreck"); if (mate != null) Wreck(mate, "a wreck");
@@ -130,7 +143,7 @@ public sealed partial class Race
         {
             c.V = 0; double was = c.Timer; c.Timer -= dt; c.Rpm += ((c.Player && input.Gas ? 4200 : 1300) - c.Rpm) * dt * 6; c.Throttle = c.Player && input.Gas ? .4 : 0;
             if (c.Player) { foreach (int n in new[] { 3, 2, 1 }) if (was > n && c.Timer <= n) Crew(n.ToString()); double done = _boxLen - c.Timer; while (_boxStep < _boxWork.Count && done >= _boxWork[_boxStep].At) { var w = _boxWork[_boxStep++]; _a.Play(w.Sound, w.Pan, .8); } }
-            if (c.Timer > 0) return; c.State = CarState.Pit; c.Served = true; c.WantsPit = false; c.Stops++; c.Fuel = 1; c.TireDown = false; c.Gear = 1; if (!c.Player) { c.Wear = 0; c.PitAtLap = c.Lap; return; }
+            if (c.Timer > 0) return; c.State = CarState.Pit; c.Served = true; c.WantsPit = false; c.Stops++; c.Fuel = 1; c.TireDown = false; c.Gear = 1; if (!c.Player) { c.Wear = 0; c.Fix = 0; c.PitAtLap = c.Lap; if (c.Sick) { c.Sick = false; c.Pace += SickCost * .4; } return; }
             if (Plan == Service.FourTires) c.Wear = 0; else if (Plan == Service.TwoTires) c.Wear *= .45; if (PlanRepair) { c.Damage *= .3; PlanRepair = false; } _a.Play("pit_go"); Crew("Go, go, go!"); return;
         }
         if (c.Player)
@@ -150,7 +163,7 @@ public sealed partial class Race
         else
         {
             double vmax = c.Served ? T.PitSpeed : Math.Min(T.PitSpeed, d > 0 ? Math.Sqrt(2 * 4 * d) + .3 : 0); c.V += Math.Clamp(vmax - c.V, -9 * dt, 4 * dt); c.Throttle = c.Served ? .5 : .1; c.Rpm = 2000 + c.V * 120;
-            if (!c.Served && d < 1) { c.State = CarState.Box; c.Timer = c.Wear > .4 ? 15.5 + _r.NextDouble() * 6 : 8 + _r.NextDouble() * 3; return; }
+            if (!c.Served && d < 1) { c.State = CarState.Box; c.Timer = c.Wear > .4 ? 15.5 + _r.NextDouble() * 6 : 8 + _r.NextDouble() * 3; c.Timer += c.Fix; return; }
         }
         double before = c.Dist; c.Dist += c.V * dt; double past = T.Wrap(c.Dist - T.PitOut); if (past < L / 2 && T.Wrap(before - T.PitOut) > L / 2 || past < 60) Leave(c);
     }

@@ -23,6 +23,7 @@ internal sealed class MainForm : Form
 
     /// <summary>Off in tests, so a test window neither takes the focus nor minds losing it.</summary>
     internal static bool Mute; internal static bool PauseWhenAway = true; protected override bool ShowWithoutActivation => !PauseWhenAway;
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; if (!PauseWhenAway) p.ExStyle |= 0x08000000; return p; } }
 
     public MainForm()
     {
@@ -39,7 +40,7 @@ internal sealed class MainForm : Form
     private static Item I(string t, Action? a = null) => new() { Text = () => t, Do = a };
     private void Swap(Control c, string title)
     {
-        var old = _content; _content = c; _title.Text = title; Text = title + " - Racing by Ear"; Controls.Add(c); c.BringToFront(); c.Focus();
+        var old = _content; _content = c; _title.Text = title; Text = title + " - Racing by Ear"; Controls.Add(c); c.BringToFront(); if (PauseWhenAway) c.Focus();
         if (old != null && old != _view) { Controls.Remove(old); old.Dispose(); } else if (old != null) old.Visible = false;
     }
     private void Menu(string title, IEnumerable<Item> items, Action? back, int select = 0)
@@ -129,7 +130,7 @@ internal sealed class MainForm : Form
     private void Play(Track t, int laps, Mode mode, List<int> grid, int car, Action<Race> done, Action quit)
     {
         EndRace(); _set.Played = true; SaveSettings(); Announce("Loading."); _snd.Ready.Wait(15000); _snd.Hush(); _snd.StopSounds(); _snd.Rehearse();
-        var opt = new RaceOptions { Mode = mode, Laps = laps, Manual = _set.Manual, Gearing = _set.Gearing, Spoiler = _set.Spoiler, Level = _set.Level, Steering = _set.Steering, BrakeHelp = _set.BrakeHelp, Damage = _set.Damage, Yellows = _set.Yellows, Beeps = _set.Beeps, TurnCalls = _set.TurnCalls, Talk = _set.Talk, Grid = grid, Seed = _r.Next() };
+        var opt = new RaceOptions { Mode = mode, Laps = laps, Manual = _set.Manual, Gearing = _set.Gearing, Spoiler = _set.Spoiler, Level = _set.Level, Steering = _set.Steering, BrakeHelp = _set.BrakeHelp, Damage = _set.Damage, Yellows = _set.Yellows, Slower = _set.Slower, Beeps = _set.Beeps, TurnCalls = _set.TurnCalls, Talk = _set.Talk, Grid = grid, Seed = _r.Next() };
         var g = _race = new Race(t, car, opt, _snd); _quit = quit; _view = new TrackView(g, _snd, _keys); _view.PauseAsked += Pause; _view.KeysAsked += () => { _view!.Running = false; Menu("Keys", Guide.Keys.Select(x => I(x)).Append(I("Back to the car", Resume)), Resume); };
         g.Ended += () => { if (!IsDisposed) BeginInvoke(() => { if (_race != g) return; EndRace(); if (mode == Mode.Race) g.RunOut(); done(g); }); }; Swap(_view, Title(g)); if (mode == Mode.Race) _view.FireUp(); _view.Running = true;
     }
@@ -144,13 +145,13 @@ internal sealed class MainForm : Form
         l.AddRange(Volumes()); l.Add(I("How to play", () => Page("How to play", Guide.HowTo, Pause))); l.Add(I("Keys", () => Page("Keys", Guide.Keys, Pause)));
         l.Add(I(g.Opt.Mode == Mode.Race ? "Quit this race" : "End practice", () => { if (g.Opt.Mode != Mode.Race) { EndRace(); _quit(); } else Confirm("Quit this race? It will not count.", () => { EndRace(); _quit(); }, Pause); })); Menu("Paused", l, Resume);
     }
-    private static IEnumerable<string> Order(Race g) { var s = g.Standings(); var a = s[0]; return s.Select((c, i) => $"{i + 1}. {(c == g.You ? "You, " : "")}{c.D.Name}, number {c.D.Number}{(!c.Racing && c.State != CarState.Done ? $", out, {c.WhyOut}" : i == 0 ? "" : a.Dist - c.Dist >= g.T.Length ? $", {(int)((a.Dist - c.Dist) / g.T.Length)} down" : "")}, {c.Stops} {(c.Stops == 1 ? "stop" : "stops")}"); }
+    private static IEnumerable<string> Order(Race g) { var s = g.Standings(); var a = s[0]; return s.Select((c, i) => $"{i + 1}. {(c == g.You ? "You, " : "")}{c.D.Name}, number {c.D.Number}{(!c.Racing && c.State != CarState.Done ? $", out, {c.WhyOut}" : i == 0 ? "" : g.LapsDown(c) is var d && d > 0 ? $", {d} {(d == 1 ? "lap" : "laps")} down" : "")}, {c.Stops} {(c.Stops == 1 ? "stop" : "stops")}"); }
 
     private void Results(Race g, IEnumerable<Item> next, Action back)
     {
         var s = g.Standings(); int p = s.IndexOf(g.You) + 1; var y = g.You; void Again() => Results(g, next, back); string t = y.State == CarState.Out ? $"You crashed out and are scored {Race.Nth(p)}" : p == 1 ? $"You win at {g.T.Name}!" : $"You finished {Race.Nth(p)} of {s.Count} at {g.T.Name}. {s[0].D.Name} won";
-        var order = s.Select((c, i) => $"{i + 1}. {(c == y ? "You, " : "")}{c.D.Name}, number {c.D.Number}, {c.D.Make}{(c.State == CarState.Out ? $", out, {c.WhyOut}" : "")}{(c.Led > 0 ? $", led {c.Led} {(c.Led == 1 ? "lap" : "laps")}" : "")}");
-        Menu(t, next.Concat(new[] { I("Finishing order", () => Page("Finishing order", order, Again)), I("Your race", () => Page("Your race", new[] { $"Started {Race.Nth(g.Cars.IndexOf(y) + 1)}, finished {Race.Nth(p)}.", $"Best lap {(y.Best > 0 ? $"{Race.Clock(y.Best)}, {g.T.Length / y.Best * Race.Mph:0} miles an hour" : "none")}.", $"Fastest lap of the race: {(s.Any(c => c.Best > 0) ? s.Where(c => c.Best > 0).OrderBy(c => c.Best).Select(c => $"{(c == y ? "you" : c.D.Name)}, {Race.Clock(c.Best)}").First() : "none")}.", $"Laps led: {y.Led}. Pit stops: {y.Stops}. Damage: {y.Damage:0} percent.", $"Yellow flags: {g.Yellows}." }, Again)) }), back);
+        var order = s.Select((c, i) => $"{i + 1}. {(c == y ? "You, " : "")}{c.D.Name}, number {c.D.Number}, {c.D.Make}{(c.State == CarState.Out ? $", out, {c.WhyOut}" : g.LapsDown(c) is var d && d > 0 ? $", {d} {(d == 1 ? "lap" : "laps")} down" : "")}{(c.Led > 0 ? $", led {c.Led} {(c.Led == 1 ? "lap" : "laps")}" : "")}");
+        Menu(t, next.Concat(new[] { I("Finishing order", () => Page("Finishing order", order, Again)), I("Your race", () => Page("Your race", new[] { $"Started {Race.Nth(g.Cars.IndexOf(y) + 1)}, finished {Race.Nth(p)}.", $"Best lap {(y.Best > 0 ? $"{Race.Clock(y.Best)}, {g.T.Length / y.Best * Race.Mph:0} miles an hour" : "none")}.", $"Fastest lap of the race: {(s.Any(c => c.Best > 0) ? s.Where(c => c.Best > 0).OrderBy(c => c.Best).Select(c => $"{(c == y ? "you" : c.D.Name)}, {Race.Clock(c.Best)}").First() : "none")}.", $"Laps led: {y.Led}. Pit stops: {y.Stops}. Damage: {y.Damage:0} percent.", $"Cars you finished a lap or more ahead of: {s.Count(c => c != y && c.State != CarState.Out && g.LapsDown(c) > g.LapsDown(y))}.{(g.LapsDown(y) is var dn && dn > 0 ? $" You finished {dn} {(dn == 1 ? "lap" : "laps")} down." : "")}", $"Yellow flags: {g.Yellows}." }, Again)) }), back);
     }
 
     // ------------------------------------------------------------------ practice and learning
@@ -188,6 +189,7 @@ internal sealed class MainForm : Form
         var l = CarItems(Options).ToList();
         l.AddRange(new[]
         {
+            Cycle("Slower cars to lap", Enum.GetValues<Slower>(), () => _set.Slower, x => _set.Slower = x, x => x switch { Slower.None => "none, everyone is close", Slower.Few => "a few", Slower.Many => "many", _ => "normal" }),
             Cycle("Yellow flags", Enum.GetValues<Yellows>(), () => _set.Yellows, x => _set.Yellows = x, x => x.ToString().ToLower()), Flag("Damage", () => _set.Damage, x => _set.Damage = x),
             Cycle("Steering beeps", new[] { 0, 1, 2 }, () => _set.Beeps, x => _set.Beeps = x, x => new[] { "off", "when you are off line", "always, with a soft tick when you are on line" }[x]), Flag("Spotter calls the turns", () => _set.TurnCalls, x => _set.TurnCalls = x), Cycle("Radio talk", new[] { 0, 1, 2 }, () => _set.Talk, x => _set.Talk = x, x => new[] { "essentials only", "shorter", "full" }[x]),
         });

@@ -14,6 +14,8 @@ internal static class Guide
         "Every other car has its own engine, and you hear it where it is. In front sounds clear, behind sounds muffled. The spotter says car left or car right when someone is beside you. Do not turn into them.",
         "A wooden knocking means you are about to hit the car in front. Lift, or change lanes. The faster it knocks, the closer you are.",
         "To pass, wait for the spotter to say there is room on the left or right, then steer that way until you hear the lane click.",
+        "Lapping. Some cars are slower, mostly the ones that start at the back. If you run up front you will catch them and go by a whole lap ahead. The spotter says lapped car when you reach one, and its driver moves over to give you room. Press N to hear who is next on the road and whether you are racing them for position.",
+        "It works the other way too. If the spotter says someone is coming to lap you, hold your lane and let them go by. They will find a way around.",
         "Drafting. Tuck in close behind another car on a fast track and the wind noise drops. You go faster in there, and can swing out to pass.",
         "Yellow flag. When there is a wreck you hear four falling notes. Your speed is matched to the pace car, but you still steer. If the wreck is ahead, harsh double beeps show which side it is on, and the spotter tells you which lane is safe.",
         "Pit stops. Every race needs at least one. Your crew tells you when fuel is low. Press P to call your stop, and the beeps move you to the low lane. The growl tells you when to slow for pit road.",
@@ -28,7 +30,7 @@ internal static class Guide
     public static readonly string[] Keys =
     {
         "Up arrow: gas", "Down arrow: brake", "Left and Right arrow: steer", "Shift: shift up, with a manual transmission", "Enter: shift down, with a manual transmission", "P: call a pit stop, or cancel it", "1: fuel only at the next stop. 2: two tires and fuel. 3: four tires and fuel. 4: add or remove repairs",
-        "C: your position and lap", "S: speed and gear", "F: fuel and tires", "D: damage", "A: the car ahead of you. B: the car behind you", "T: lap times", "L: the top five", "W: where you are on the track, and the next turn", "Y: which flag is out", "G: steering beeps off, when off line, or always",
+        "C: your position, lap, and whether you are on the lead lap", "S: speed and gear", "F: fuel and tires", "D: damage", "A: the car one place ahead of you. B: the car one place behind you", "N: the next car on the road in front of you, and whether it is a lap down", "T: lap times", "L: the top five", "W: where you are on the track, and the next turn", "Y: which flag is out", "G: steering beeps off, when off line, or always",
         "R: repeat the last message", "Space: quiet the voices, or skip the engine starting", "Escape: pause", "F1: read these keys",
     };
     public static readonly (string Name, string Sound, double Pan, double Pitch)[] Sounds =

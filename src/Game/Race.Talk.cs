@@ -44,10 +44,11 @@ public sealed partial class Race
                 c.WantsPit = !c.WantsPit; Info(c.WantsPit ? $"Pitting this time by. {PlanText}. Get to the low lane." : "Staying out."); break;
             case Key.Fuel: Plan = Service.FuelOnly; Info("Fuel only."); break; case Key.TwoTires: Plan = Service.TwoTires; Info("Two tires and fuel."); break; case Key.FourTires: Plan = Service.FourTires; Info("Four tires and fuel."); break;
             case Key.Repair: PlanRepair = !PlanRepair; Info(PlanRepair ? "Repairs added to the next stop." : "No repairs."); break;
-            case Key.Position: Info(_solo ? $"Lap {Math.Max(0, c.Lap + 1)}." : $"{Nth(Place(c))} of {Cars.Count}. Lap {LapNow(c)} of {Opt.Laps}."); break;
+            case Key.Position: Info(_solo ? $"Lap {Math.Max(0, c.Lap + 1)}." : $"{Nth(Place(c))} of {Cars.Count}. Lap {LapNow(c)} of {Opt.Laps}. {Standing()}"); break;
             case Key.Speed: Info($"{c.V * Mph:0} miles an hour. {Nth(c.Gear)} gear."); break;
             case Key.Tank: Info($"Fuel for {c.Fuel * TankLaps:0.0} laps. Tires {Math.Max(0, 100 - c.Wear * 62):0} percent.{(c.WantsPit ? " Pitting this time by." : "")}"); break;
             case Key.Damage: Info(c.TireDown ? "You have a flat tire." : c.Damage < 1 ? "No damage." : $"{c.Damage:0} percent damage."); break;
+            case Key.InFront: Info(NextOnRoad()); break;
             case Key.Ahead: Info(Neighbor(-1)); break; case Key.Behind: Info(Neighbor(1)); break;
             case Key.Times: Info(c.Last == 0 ? "No lap times yet." : $"Last lap {Clock(c.Last)}. Best {(c.Best == 0 ? "not set" : Clock(c.Best))}."); break;
             case Key.Leaders: Info(_solo ? "You're alone on the track." : string.Join(", ", Standings().Take(5).Select((x, i) => $"{i + 1}, {(x == You ? "you" : x.D.Call)}")) + "."); break;
@@ -59,6 +60,13 @@ public sealed partial class Race
     private string PlanText => (Plan switch { Service.FuelOnly => "Fuel only", Service.TwoTires => "Two tires and fuel", _ => "Four tires and fuel" }) + (PlanRepair ? " with repairs" : "");
     private static readonly string[] Lane3 = { "Low", "Middle", "High" };
     private string NextTurn() { double s = Pos(You); var t = T.Turns.OrderBy(t => T.Wrap(t.Start - s)).First(); return $"{t.Name}, {(t.Dir < 0 ? "left" : "right")}{(t.Safe < T.GearTop * .97 ? $", about {Math.Round(t.Safe * Mph / 5) * 5:0} miles an hour" : ", flat out")}."; }
+    private string Standing() { int down = LapsDown(You), on = Cars.Count(o => o.Racing && LapsDown(o) == 0); return down > 0 ? $"You're {down} {(down == 1 ? "lap" : "laps")} down." : $"{on} {(on == 1 ? "car" : "cars")} on the lead lap."; }
+    /// <summary>The next car up the road, whatever lap it is on.</summary>
+    private string NextOnRoad()
+    {
+        if (_solo) return "You're alone on the track."; Car? o = null; double g = 1e9; foreach (var x in Cars) if (x != You && Solid(x)) { double q = T.Wrap(x.Dist - You.Dist); if (q < g) { g = q; o = x; } } if (o == null) return "Nobody is in front of you.";
+        int up = (int)Math.Round((You.Dist + g - o.Dist) / L); string lap = up > 0 ? $"{up} {(up == 1 ? "lap" : "laps")} behind you" : up < 0 ? $"{-up} {(up == -1 ? "lap" : "laps")} ahead of you" : "racing you for position"; return $"Next on the road, {o.D.Name}, {g / Math.Max(20, You.V):0.0} seconds up, {Lane3[LaneOf(o.X)].ToLower()} lane, {lap}.";
+    }
     private string Neighbor(int d)
     {
         if (_solo) return "You're alone on the track."; var s = Standings(); int i = s.IndexOf(You) + d; if (i < 0) return "You're the leader."; if (i >= s.Count) return "You're last.";
@@ -117,14 +125,27 @@ public sealed partial class Race
         foreach (var o in Cars) if (o != c && Solid(o))
         {
             double g = Gap(c, o), dx = o.X - c.X; if (Math.Abs(g) < 6.5 && Math.Abs(dx) > 1.2 && Math.Abs(dx) < 9) { if (dx < 0) l = true; else r = true; }
-            if (g > 0 && o.V < c.V * .55 && c.V > 18 && g < c.V * 6 && (hazard == null || g < hg)) { hazard = o; hg = g; } else if (g > 4 && Math.Abs(dx) < 2.4 && c.V - o.V > 1 && g < (c.V - o.V) * 3.5 + 12 && (slow == null || g < sg)) { slow = o; sg = g; }
+            if (g > 0 && o.V < c.V * .55 && o.V < T.SafeAt(Pos(o)) * .5 && c.V > 18 && g < c.V * 6 && (hazard == null || g < hg)) { hazard = o; hg = g; } else if (g > 4 && Math.Abs(dx) < 2.4 && c.V - o.V > 1 && g < (c.V - o.V) * 3.5 + 12 && (slow == null || g < sg)) { slow = o; sg = g; }
         }
         if (hazard != null && (_hazT -= dt) <= 0) { _hazT = Math.Clamp(hg / 300, .12, .6); _a.Play("hazard", Math.Clamp((hazard.X - c.X) / 4, -1, 1), Math.Clamp(1.1 - hg / 500, .4, 1)); }
         _thinkT -= dt; _posT -= dt; _spotT -= dt; _clearL = l ? .55 : _clearL - dt; _clearR = r ? .55 : _clearR - dt; if (_thinkT > 0) return; _thinkT = .08; bool wasL = _carL, wasR = _carR; _carL = _clearL > 0; _carR = _clearR > 0;
         if (hazard != null && _spotT <= 0) { _spotT = 3.2; double[] room = Lanes.Select(x => Cars.Where(o => o != c && Solid(o) && Gap(c, o) is > 0 and < 330 && o.V < c.V * .55 && Math.Abs(o.X - x * T.Width) < 3).Any() ? -1 : 5 - Math.Abs(x * T.Width - c.X) * .3).ToArray(); int b = Array.IndexOf(room, room.Max()); Spot($"Wreck ahead! {(b == LaneOf(c.X) ? "Hold your lane" : "Go " + Lane3[b].ToLower())}!"); return; }
         if (_carL != wasL || _carR != wasR) { if (Flag != Flag.Formation) Spot(_carL && _carR ? "Three wide, you're in the middle." : _carL && !wasL ? "Car left." : _carR && !wasR ? "Car right." : _carL ? "Clear right." : _carR ? "Clear left." : "Clear."); _spotT = 1.2; return; }
-        if (slow != null && _spotT <= 0 && Flag == Flag.Green && Opt.Talk > 0) { _spotT = 6; double rl = Room(c, c.X - T.Width * .28, c.V), rr = Room(c, c.X + T.Width * .28, c.V); bool can = LaneOf(c.X) > 0 && rl > 14, cr = LaneOf(c.X) < 2 && rr > 14; Spot($"Closing on {slow.D.Call}. {(can && (!cr || rl >= rr) ? "Room on the left." : cr ? "Room on the right." : "No room yet.")}"); return; }
+        if (slow != null && _spotT <= 0 && Flag == Flag.Green && Opt.Talk > 0) { _spotT = 6; double rl = Room(c, c.X - T.Width * .28, c.V), rr = Room(c, c.X + T.Width * .28, c.V); bool can = LaneOf(c.X) > 0 && rl > 14, cr = LaneOf(c.X) < 2 && rr > 14; Spot($"{(Lapping(c, slow) ? "Lapped car, " : "Closing on ")}{slow.D.Call}. {(can && (!cr || rl >= rr) ? "Room on the left." : cr ? "Room on the right." : "No room yet.")}"); return; }
+        if (Laps()) return;
         if (Flag == Flag.Green && _posT <= 0 && Time - GreenAt > 6) { int p = Place(c); if (_place != 0 && p != _place && Opt.Talk > 0 && _spotT <= 0) { Spot(p == 1 ? "You have the lead!" : p < _place ? $"Up to {Nth(p)}." : $"Back to {Nth(p)}."); _posT = 7; } _place = p; if (_posT <= 0) _posT = 1; }
+    }
+
+    /// <summary>Who is coming to lap you, whom you have just lapped, and when you go a lap down or get it back. True if something was said.</summary>
+    private bool Laps()
+    {
+        var c = You; if (Flag != Flag.Green || _spotT > 0) return false; var lead = Leader;
+        foreach (var o in Cars) if (o != c && o.State == CarState.Run && Lapping(o, c)) { double q = Gap(o, c); if (q > 6 && q < 18 + Math.Max(0, o.V - c.V) * 4 && o.V > c.V + .5 && Time - o.Called > 25) { o.Called = Time; _spotT = 2.5; Spot(o == lead ? "The leader is right behind you. Hold your line." : $"{o.D.Call} is coming to lap you. Hold your line."); return true; } }
+        int down = Math.Max(0, LapsUp(lead, c)); if (lead != c && down > _downs && lead.Dist - c.Dist > (_downs + 1) * L + 15) { _downs = down; _spotT = 2; Spot(down == 1 ? "You're a lap down." : $"You're {down} laps down."); return true; }
+        if (_downs > 0 && (lead == c || lead.Dist - c.Dist < _downs * L - 30)) { _downs = down; _spotT = 2; Spot(down == 0 ? "You're back on the lead lap!" : $"You got one back. {down} {(down == 1 ? "lap" : "laps")} down."); return true; }
+        Car? just = null; int many = 0; foreach (var o in Cars) if (o != c && o.Racing) { int up = LapsUp(c, o); if (up > o.LapsOnYou && c.Dist - o.Dist > up * L + 6) { o.LapsOnYou = up; if (o.State == CarState.Run) { many++; just = o; } } }
+        if (just != null && Opt.Talk > 0) { _spotT = 1.5; Spot(many > 1 ? $"You put {many} cars a lap down." : just.LapsOnYou == 1 ? $"You put {just.D.Call} a lap down." : $"You've lapped {just.D.Call} {(just.LapsOnYou == 2 ? "twice" : just.LapsOnYou + " times")}."); return true; }
+        return false;
     }
 
     private void Live(double dt)
